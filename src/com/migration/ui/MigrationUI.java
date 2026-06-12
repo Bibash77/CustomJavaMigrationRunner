@@ -1,7 +1,6 @@
 package com.migration.ui;
 
 import com.migration.AppContext;
-import com.migration.exception.MigrationException;
 import com.migration.maintenance.TruncateService;
 import com.migration.registry.ServiceConstants;
 import com.migration.registry.ServiceFactory;
@@ -40,8 +39,8 @@ public class MigrationUI {
     private final AppContext ctx;
     private JFrame frame;
 
-    private JCheckBox cbSampleMaster;
-    private JCheckBox cbSampleTransaction;
+    private JCheckBox cbSampleSingleTable;
+    private JCheckBox cbSampleMultiTableSave;
 
     private JButton btnStep1;
     private JButton btnStep2;
@@ -50,8 +49,6 @@ public class MigrationUI {
     private JButton btnCleanData;
 
     private JLabel statusBar;
-
-    private volatile boolean running = false;
 
     public MigrationUI(AppContext ctx) {
         this.ctx = ctx;
@@ -95,8 +92,8 @@ public class MigrationUI {
         JPanel panel = new JPanel(new BorderLayout(5, 5));
         panel.setBorder(new CompoundBorder(new TitledBorder("STEP 1 — Master Data"), new EmptyBorder(14, 14, 14, 14)));
 
-        cbSampleMaster = new JCheckBox(ServiceConstants.SAMPLE_MASTER_SERVICE, true);
-        panel.add(cbSampleMaster, BorderLayout.CENTER);
+        cbSampleSingleTable = new JCheckBox(ServiceConstants.SAMPLE_SINGLE_TABLE_SERVICE, true);
+        panel.add(cbSampleSingleTable, BorderLayout.CENTER);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
         JButton selectAll = new JButton("Select All");
@@ -107,8 +104,8 @@ public class MigrationUI {
         styleSmallButton(clearAll);
         styleRunStepButton(btnStep1);
 
-        selectAll.addActionListener(e -> cbSampleMaster.setSelected(true));
-        clearAll.addActionListener(e -> cbSampleMaster.setSelected(false));
+        selectAll.addActionListener(e -> cbSampleSingleTable.setSelected(true));
+        clearAll.addActionListener(e -> cbSampleSingleTable.setSelected(false));
         btnStep1.addActionListener(e -> onRunStep1());
 
         buttons.add(selectAll);
@@ -122,8 +119,8 @@ public class MigrationUI {
         JPanel panel = new JPanel(new BorderLayout(5, 5));
         panel.setBorder(new CompoundBorder(new TitledBorder("STEP 2 — Transaction Data"), new EmptyBorder(14, 14, 14, 14)));
 
-        cbSampleTransaction = new JCheckBox(ServiceConstants.SAMPLE_TRANSACTION_SERVICE, true);
-        panel.add(cbSampleTransaction, BorderLayout.CENTER);
+        cbSampleMultiTableSave = new JCheckBox(ServiceConstants.SAMPLE_MULTI_TABLE_SAVE_SERVICE, true);
+        panel.add(cbSampleMultiTableSave, BorderLayout.CENTER);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
         JButton selectAll = new JButton("Select All");
@@ -134,8 +131,8 @@ public class MigrationUI {
         styleSmallButton(clearAll);
         styleRunStepButton(btnStep2);
 
-        selectAll.addActionListener(e -> cbSampleTransaction.setSelected(true));
-        clearAll.addActionListener(e -> cbSampleTransaction.setSelected(false));
+        selectAll.addActionListener(e -> cbSampleMultiTableSave.setSelected(true));
+        clearAll.addActionListener(e -> cbSampleMultiTableSave.setSelected(false));
         btnStep2.addActionListener(e -> onRunStep2());
 
         buttons.add(selectAll);
@@ -210,8 +207,8 @@ public class MigrationUI {
 
     private void onRunStep1() {
         List<AbstractService> services = new ArrayList<>();
-        if (cbSampleMaster.isSelected()) {
-            services.add(ServiceFactory.create(ServiceConstants.SAMPLE_MASTER_SERVICE, ctx));
+        if (cbSampleSingleTable.isSelected()) {
+            services.add(ServiceFactory.create(ServiceConstants.SAMPLE_SINGLE_TABLE_SERVICE, ctx));
         }
         if (services.isEmpty()) {
             JOptionPane.showMessageDialog(frame, "No services selected for Step 1.", "Warning", JOptionPane.WARNING_MESSAGE);
@@ -225,8 +222,8 @@ public class MigrationUI {
 
     private void onRunStep2() {
         List<AbstractService> services = new ArrayList<>();
-        if (cbSampleTransaction.isSelected()) {
-            services.add(ServiceFactory.create(ServiceConstants.SAMPLE_TRANSACTION_SERVICE, ctx));
+        if (cbSampleMultiTableSave.isSelected()) {
+            services.add(ServiceFactory.create(ServiceConstants.SAMPLE_MULTI_TABLE_SAVE_SERVICE, ctx));
         }
         if (services.isEmpty()) {
             JOptionPane.showMessageDialog(frame, "No services selected for Step 2.", "Warning", JOptionPane.WARNING_MESSAGE);
@@ -242,35 +239,17 @@ public class MigrationUI {
         int confirm = JOptionPane.showConfirmDialog(frame,
                 "Run Step 3 post-processing?", "Confirm", JOptionPane.YES_NO_OPTION);
         if (confirm != JOptionPane.YES_OPTION) return;
-        runInBackground(btnStep3, this::executePostProcessing, "Step 3 post-processing");
-    }
-
-    private void executePostProcessing() {
-        log.info("=== Step 3 POST PROCESSING START ===");
-        // Direct DB update — no service pipeline
-        // Add post-processing statements here as needed
-        try (java.sql.Connection conn = ctx.target.getConnection()) {
-            conn.setAutoCommit(true);
-            try (java.sql.Statement stmt = conn.createStatement()) {
-                // placeholder: update a status flag on migrated rows
-                stmt.execute(
-                    "UPDATE target_sample_master SET code = code WHERE 1 = 0"
-                );
-            }
-        } catch (java.sql.SQLException e) {
-            throw new MigrationException("Step 3 post-processing failed: " + e.getMessage(), e);
-        }
-        log.info("=== Step 3 POST PROCESSING DONE ===");
+        runInBackground(btnStep3, () -> MigrationRunner.runStep3(ctx), "Step 3 post-processing");
     }
 
     private void onRunAll() {
         List<AbstractService> step1 = new ArrayList<>();
         List<AbstractService> step2 = new ArrayList<>();
-        if (cbSampleMaster.isSelected()) {
-            step1.add(ServiceFactory.create(ServiceConstants.SAMPLE_MASTER_SERVICE, ctx));
+        if (cbSampleSingleTable.isSelected()) {
+            step1.add(ServiceFactory.create(ServiceConstants.SAMPLE_SINGLE_TABLE_SERVICE, ctx));
         }
-        if (cbSampleTransaction.isSelected()) {
-            step2.add(ServiceFactory.create(ServiceConstants.SAMPLE_TRANSACTION_SERVICE, ctx));
+        if (cbSampleMultiTableSave.isSelected()) {
+            step2.add(ServiceFactory.create(ServiceConstants.SAMPLE_MULTI_TABLE_SAVE_SERVICE, ctx));
         }
         if (step1.isEmpty() && step2.isEmpty()) {
             JOptionPane.showMessageDialog(frame, "No services selected.", "Warning", JOptionPane.WARNING_MESSAGE);
@@ -281,9 +260,7 @@ public class MigrationUI {
         step2.forEach(s -> msg.append("  [Step2] ").append(s.getClass().getSimpleName()).append("\n"));
         int confirm = JOptionPane.showConfirmDialog(frame, msg.toString(), "Confirm Run All", JOptionPane.YES_NO_OPTION);
         if (confirm != JOptionPane.YES_OPTION) return;
-        List<AbstractService> finalStep1 = step1;
-        List<AbstractService> finalStep2 = step2;
-        runInBackground(btnRunAll, () -> MigrationRunner.runAll(finalStep1, finalStep2), "Run All");
+        runInBackground(btnRunAll, () -> MigrationRunner.runAll(step1, step2), "Run All");
     }
 
     private void onCleanData() {
@@ -332,8 +309,8 @@ public class MigrationUI {
             btnStep3.setEnabled(enabled);
             btnRunAll.setEnabled(enabled);
             btnCleanData.setEnabled(enabled);
-            cbSampleMaster.setEnabled(enabled);
-            cbSampleTransaction.setEnabled(enabled);
+            cbSampleSingleTable.setEnabled(enabled);
+            cbSampleMultiTableSave.setEnabled(enabled);
         });
     }
 

@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -19,34 +20,40 @@ public class JdbcHelper {
 
     private JdbcHelper() {}
 
+    /**
+     * Passes the ResultSet directly to the caller for the current row — caller
+     * reads columns by name and does its own mapping/transform. No type
+     * assumptions, no index mapping, no casting.
+     */
     @FunctionalInterface
-    public interface RowMapper<T> {
-        T map(ResultSet rs) throws SQLException;
+    public interface RowConsumer {
+        void accept(ResultSet rs) throws SQLException;
     }
 
-    @FunctionalInterface
-    public interface RowConsumer<T> {
-        void accept(T row) throws SQLException;
-    }
-
-    public static <T> void streamQuery(DataSource ds, String sql, int fetchSize,
-                                       RowMapper<T> mapper, RowConsumer<T> consumer) {
+    /**
+     * Streams sql using a forward-only, read-only cursor with setFetchSize(fetchSize),
+     * so Oracle pages rows in chunks instead of materializing the whole result set.
+     * Calls rowConsumer once per row, in order, then returns the total row count.
+     */
+    public static int streamQuery(DataSource ds, String sql, int fetchSize, RowConsumer rowConsumer) {
+        int total = 0;
         try (Connection conn = ds.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = executeQuery(stmt, sql, fetchSize)) {
-            while (rs.next()) {
-                consumer.accept(mapper.map(rs));
+             PreparedStatement stmt = conn.prepareStatement(sql,
+                     ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
+            stmt.setFetchSize(fetchSize);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    rowConsumer.accept(rs);
+                    total++;
+                }
             }
         } catch (SQLException e) {
             throw new MigrationException("Query failed: " + e.getMessage(), e);
         }
+        return total;
     }
 
-    private static ResultSet executeQuery(Statement stmt, String sql, int fetchSize) throws SQLException {
-        stmt.setFetchSize(fetchSize);
-        return stmt.executeQuery(sql);
-    }
-
+    /** Runs a COUNT(*)-style query and returns the single integer result, or 0 if no row. */
     public static int queryCount(DataSource ds, String sql) {
         try (Connection conn = ds.getConnection();
              Statement stmt = conn.createStatement();
@@ -58,6 +65,7 @@ public class JdbcHelper {
         }
     }
 
+    /** Loads a .sql file from the classpath (copied in by the Ant build) and returns its trimmed contents. */
     public static String loadSql(String path) {
         try (InputStream in = JdbcHelper.class.getClassLoader().getResourceAsStream(path)) {
             if (in == null) {
@@ -70,12 +78,12 @@ public class JdbcHelper {
     }
 
     private static byte[] readAllBytes(InputStream in) throws IOException {
-        java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
-        byte[] chunk = new byte[4096];
+        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+        byte[] data = new byte[4096];
         int n;
-        while ((n = in.read(chunk)) != -1) {
-            buf.write(chunk, 0, n);
+        while ((n = in.read(data, 0, data.length)) != -1) {
+            buffer.write(data, 0, n);
         }
-        return buf.toByteArray();
+        return buffer.toByteArray();
     }
 }

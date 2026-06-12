@@ -1,9 +1,14 @@
 package com.migration.runner;
 
+import com.migration.AppContext;
+import com.migration.exception.MigrationException;
 import com.migration.service.AbstractService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 
 public class MigrationRunner {
@@ -13,29 +18,29 @@ public class MigrationRunner {
     private MigrationRunner() {}
 
     public static void runStep1(List<AbstractService> services) {
-        log.info("=== Step 1 START ===");
-        runServices(services);
-        log.info("=== Step 1 DONE ===");
+        runServices(services, "Step 1");
     }
 
     public static void runStep2(List<AbstractService> services) {
-        log.info("=== Step 2 START ===");
-        runServices(services);
-        log.info("=== Step 2 DONE ===");
+        runServices(services, "Step 2");
+    }
+
+    // Step 3 — custom post-processing, no service pipeline
+    public static void runStep3(AppContext ctx) {
+        // post processing logic. update the table max value
     }
 
     public static void runAll(List<AbstractService> step1, List<AbstractService> step2) {
-        log.info("=== Run All START ===");
         runStep1(step1);
         runStep2(step2);
-        log.info("=== Run All DONE ===");
     }
 
-    private static void runServices(List<AbstractService> services) {
+    private static void runServices(List<AbstractService> services, String stepLabel) {
         for (AbstractService service : services) {
-            log.info("--- Service START: {} ---", service.getClass().getSimpleName());
+            String name = service.getClass().getSimpleName();
+            log.info("[{}] Starting service: {}", stepLabel, name);
             service.run();
-            log.info("--- Service DONE: {} ---", service.getClass().getSimpleName());
+            log.info("[{}] Done service: {}", stepLabel, name);
         }
     }
 }

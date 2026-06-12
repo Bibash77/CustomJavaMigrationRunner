@@ -2,8 +2,8 @@ package com.migration.registry;
 
 public class ServiceConstants {
 
-    private ServiceConstants() {}
+    public static final String SAMPLE_SINGLE_TABLE_SERVICE     = "SampleSingleTableService";
+    public static final String SAMPLE_MULTI_TABLE_SAVE_SERVICE = "SampleMultiTableSaveService";
 
-    public static final String SAMPLE_MASTER_SERVICE      = "SampleMasterService";
-    public static final String SAMPLE_TRANSACTION_SERVICE = "SampleTransactionService";
+    private ServiceConstants() {}
 }

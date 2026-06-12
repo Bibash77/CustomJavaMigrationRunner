@@ -9,7 +9,7 @@ import java.time.LocalDate;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class SampleTransaction {
+public class SampleMultiTable {
     private String id;
     private String masterId;
     private String description;

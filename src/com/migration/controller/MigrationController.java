@@ -45,20 +45,34 @@ public class MigrationController {
             }
         }
 
-        if (step < 1 || serviceNames.isEmpty()) {
-            throw new ConfigurationException("Usage: --step <1|2> --services <ServiceName,...>");
-        }
-
-        List<AbstractService> services = new ArrayList<>();
-        for (String name : serviceNames) {
-            services.add(ServiceFactory.create(name.trim(), ctx));
+        if (step < 1) {
+            throw new ConfigurationException("Usage: --step <1|2|3> --services <ServiceName,...>");
         }
 
         log.info("CLI mode: step={} services={}", step, serviceNames);
         switch (step) {
-            case 1: MigrationRunner.runStep1(services); break;
-            case 2: MigrationRunner.runStep2(services); break;
-            default: throw new ConfigurationException("Unknown step: " + step);
+            case 1:
+                MigrationRunner.runStep1(buildServices(ctx, serviceNames));
+                break;
+            case 2:
+                MigrationRunner.runStep2(buildServices(ctx, serviceNames));
+                break;
+            case 3:
+                MigrationRunner.runStep3(ctx);
+                break;
+            default:
+                throw new ConfigurationException("Unknown step: " + step);
         }
+    }
+
+    private static List<AbstractService> buildServices(AppContext ctx, List<String> serviceNames) {
+        if (serviceNames.isEmpty()) {
+            throw new ConfigurationException("Usage: --step <1|2> --services <ServiceName,...>");
+        }
+        List<AbstractService> services = new ArrayList<>();
+        for (String name : serviceNames) {
+            services.add(ServiceFactory.create(name.trim(), ctx));
+        }
+        return services;
     }
 }
