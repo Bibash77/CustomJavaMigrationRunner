@@ -1,0 +1,14 @@
+<component name="libraryTable">
+  <library name="lib2">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/lib/logback-classic-1.2.11.jar!/" />
+      <root url="jar://$PROJECT_DIR$/lib/slf4j-api-1.7.36.jar!/" />
+      <root url="jar://$PROJECT_DIR$/lib/HikariCP-4.0.3.jar!/" />
+      <root url="jar://$PROJECT_DIR$/lib/ojdbc8-23.26.2.0.0.jar!/" />
+      <root url="jar://$PROJECT_DIR$/lib/lombok-1.18.42.jar!/" />
+      <root url="jar://$PROJECT_DIR$/lib/logback-core-1.2.11.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>
